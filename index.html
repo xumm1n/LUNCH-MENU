@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>오늘의 KISH 급식</title>
+  <style>
+    body {
+      font-family: 'Pretendard', sans-serif;
+      margin: 0;
+      background: #fffaf5;
+      color: #333;
+    }
+    header {
+      background: #f8d8b3;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.4em;
+      color: #5c3a0b;
+    }
+    #menuBtn {
+      font-size: 1.6em;
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #5c3a0b;
+    }
+    #sideMenu {
+      position: fixed;
+      top: 0;
+      right: -220px;
+      width: 220px;
+      height: 100%;
+      background: #fde8cd;
+      transition: right 0.3s;
+      padding-top: 60px;
+      z-index: 10;
+    }
+    #sideMenu.show { right: 0; }
+    #sideMenu ul { list-style: none; padding: 0; }
+    #sideMenu li { margin: 20px; }
+    #sideMenu a {
+      text-decoration: none;
+      color: #5c3a0b;
+      font-weight: bold;
+    }
+    main {
+      padding: 20px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: #fff4eb;
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    .card:hover { transform: scale(1.03); }
+    .hidden { display: none; }
+
+    #detailModal {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 20;
+    }
+    .modal-content {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      width: 90%;
+      max-width: 400px;
+    }
+    .rating span {
+      font-size: 1.8em;
+      cursor: pointer;
+    }
+    .form-card {
+      background: #fff4eb;
+      padding: 15px;
+      border-radius: 12px;
+      margin: 15px 0;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    .form-card input, .form-card textarea, .form-card select {
+      width: 100%;
+      margin: 6px 0;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+    }
+    button {
+      background: #f5c6a5;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      color: #333;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover { background: #f3b98f; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>오늘의 KISH 급식</h1>
+    <button id="menuBtn">☰</button>
+  </header>
+
+  <nav id="sideMenu">
+    <ul>
+      <li><a href="#" id="showMeals">이번 달 급식표 보기</a></li>
+      <li><a href="#" id="showBoard">급식 희망사항</a></li>
+    </ul>
+  </nav>
+
+  <main id="mealSection"></main>
+
+  <section id="boardSection" class="hidden">
+    <h2>💭 급식 희망사항 게시판</h2>
+    <div class="form-card">
+      <select id="category">
+        <option value="메뉴 제안">🍜 메뉴 제안</option>
+        <option value="불편사항">😕 불편사항</option>
+        <option value="칭찬">😊 칭찬</option>
+      </select>
+      <input id="title" placeholder="제목을 입력하세요" />
+      <textarea id="content" placeholder="내용을 입력하세요"></textarea>
+      <button id="submitPost">등록하기</button>
+    </div>
+    <div id="posts"></div>
+  </section>
+
+  <div id="detailModal" class="hidden">
+    <div class="modal-content">
+      <h2 id="mealDate"></h2>
+      <div id="mealDetails"></div>
+      <div class="rating"><span id="stars"></span></div>
+      <textarea id="comment" placeholder="한줄평을 남겨보세요"></textarea>
+      <button id="saveReview">등록</button>
+      <div id="reviews"></div>
+      <button id="closeModal">닫기</button>
+    </div>
+  </div>
+
+  <script>
+    const meals = {
+      "10/20": {
+        main: "삼선짜장면",
+        side1: "깐풍기",
+        side2: "깻잎단무지무침",
+        soup: "미소된장국",
+        rice: "쌀밥 ½",
+        dessert: "야쿠르트"
+      },
+      "10/21": {
+        main: "상추대패삼겹비빔밥",
+        side1: "계란찜",
+        side2: "고구마맛탕",
+        soup: "미니소고기우동",
+        rice: "쌀밥",
+        dessert: "과일"
+      }
+    };
+
+    document.getElementById("menuBtn").onclick = () =>
+      document.getElementById("sideMenu").classList.toggle("show");
+
+    function renderMeals() {
+      const mealSection = document.getElementById("mealSection");
+      mealSection.innerHTML = "";
+      Object.entries(meals).forEach(([date, menu]) => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `<h3>${date}</h3><p>${menu.main}</p>`;
+        card.onclick = () => openModal(date, menu);
+        mealSection.appendChild(card);
+      });
+    }
+
+    function openModal(date, menu) {
+      document.getElementById("mealDate").innerText = date;
+      document.getElementById("mealDetails").innerHTML =
+        Object.values(menu).join("<br>");
+      document.getElementById("detailModal").classList.remove("hidden");
+      renderStars(date);
+      renderReviews(date);
+    }
+
+    document.getElementById("closeModal").onclick = () =>
+      document.getElementById("detailModal").classList.add("hidden");
+
+    function renderStars(date) {
+      const stars = document.getElementById("stars");
+      stars.innerHTML = "";
+      for (let i = 1; i <= 5; i++) {
+        const s = document.createElement("span");
+        s.textContent = "★";
+        s.onclick = () => {
+          localStorage.setItem(`rating-${date}`, i);
+          renderStars(date);
+        };
+        if (localStorage.getItem(`rating-${date}`) >= i)
+          s.style.color = "#f5b642";
+        stars.appendChild(s);
+      }
+    }
+
+    document.getElementById("saveReview").onclick = () => {
+      const date = document.getElementById("mealDate").innerText;
+      const comment = document.getElementById("comment").value.trim();
+      if (!comment) return;
+      let reviews = JSON.parse(localStorage.getItem(`reviews-${date}`) || "[]");
+      reviews.push(comment);
+      localStorage.setItem(`reviews-${date}`, JSON.stringify(reviews));
+      document.getElementById("comment").value = "";
+      renderReviews(date);
+    };
+
+    function renderReviews(date) {
+      const div = document.getElementById("reviews");
+      const reviews = JSON.parse(localStorage.getItem(`reviews-${date}`) || "[]");
+      div.innerHTML = reviews.map(r => `<p>💬 ${r}</p>`).join("");
+    }
+
+    const showMeals = document.getElementById("showMeals");
+    const showBoard = document.getElementById("showBoard");
+    const mealSection = document.getElementById("mealSection");
+    const boardSection = document.getElementById("boardSection");
+
+    showMeals.onclick = () => {
+      mealSection.classList.remove("hidden");
+      boardSection.classList.add("hidden");
+    };
+    showBoard.onclick = () => {
+      boardSection.classList.remove("hidden");
+      mealSection.classList.add("hidden");
+    };
+
+    document.getElementById("submitPost").onclick = () => {
+      const cat = document.getElementById("category").value;
+      const title = document.getElementById("title").value;
+      const content = document.getElementById("content").value;
+      if (!title || !content) return;
+      const post = { cat, title, content };
+      const posts = JSON.parse(localStorage.getItem("posts") || "[]");
+      posts.push(post);
+      localStorage.setItem("posts", JSON.stringify(posts));
+      renderPosts();
+      document.getElementById("title").value = "";
+      document.getElementById("content").value = "";
+    };
+
+    function renderPosts() {
+      const postsDiv = document.getElementById("posts");
+      const posts = JSON.parse(localStorage.getItem("posts") || "[]");
+      postsDiv.innerHTML = posts
+        .map(p => `<div class="card"><b>[${p.cat}] ${p.title}</b><p>${p.content}</p></div>`)
+        .join("");
+    }
+
+    renderMeals();
+    renderPosts();
+  </script>
+</body>
+</html>
+
